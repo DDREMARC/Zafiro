@@ -54,6 +54,8 @@ data class ChatUiState(
     /** Phone actions run during the current answer ("Preparando WhatsApp…"). */
     val toolActivity: List<ToolLine> = emptyList(),
     val autoSpeak: Boolean = false,
+    /** False until the user pastes an Anthropic API key in Ajustes; drives the first-run card. */
+    val hasApiKey: Boolean = true,
 )
 
 /** One phone action shown under the answer while it streams. */
@@ -114,6 +116,7 @@ class ChatViewModel(
             webSearchEnabled = s.webSearchEnabled,
             toolActivity = if (streamingHere) t.toolActivity else emptyList(),
             autoSpeak = s.autoSpeak,
+            hasApiKey = s.apiKey.isNotBlank(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState())
 
