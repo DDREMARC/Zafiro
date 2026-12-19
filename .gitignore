@@ -20,3 +20,6 @@ local.properties
 *.keystore
 keystore.properties
 .kotlin/
+
+# Base64 copy of the signing key made for the GitHub secret.
+*.jks.txt

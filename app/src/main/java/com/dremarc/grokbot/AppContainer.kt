@@ -3,6 +3,7 @@ package com.dremarc.grokbot
 import android.content.Context
 import com.dremarc.grokbot.data.device.AndroidDeviceActions
 import com.dremarc.grokbot.data.imagegen.PollinationsImageGenerator
+import com.dremarc.grokbot.data.update.AppUpdater
 import com.dremarc.grokbot.data.local.AppDatabase
 import com.dremarc.grokbot.data.local.RoomConversationRepository
 import com.dremarc.grokbot.data.media.AndroidMediaRepository
@@ -36,6 +37,7 @@ class AppContainer(context: Context) {
     val imageGenerator: ImageGenerator = PollinationsImageGenerator(httpClient)
     val mediaRepository: MediaRepository = AndroidMediaRepository(context.applicationContext)
     val deviceActions: ToolExecutor = AndroidDeviceActions(context.applicationContext)
+    val appUpdater = AppUpdater(context.applicationContext, httpClient, BuildConfig.VERSION_NAME)
 
     /** Conversation the chat screen should open (set by the assistant overlay). */
     val openConversationRequest = MutableStateFlow<String?>(null)
