@@ -4,13 +4,32 @@
 
 App Android nativa (Kotlin, Jetpack Compose, Material 3) de chat inspirada en Grok, impulsada por la **API oficial de Anthropic** (Messages API con streaming SSE).
 
+## Novedades de la versión 1.1
+
+- **Modo conversación (manos libres):** toca el botón de ondas o los auriculares de arriba. Zafiro escucha, responde, lo lee en voz alta y vuelve a escuchar solo.
+- **Comandos de voz:** "salir" o "adiós" termina, "para" o "silencio" lo calla, "nuevo chat" empieza de cero y "busca en internet …" pregunta con búsqueda web.
+- **Zafiro usa tu teléfono:** Claude puede pedirle a la app que prepare un WhatsApp o un SMS, ponga música, abra una app, ponga una alarma o un temporizador, cree un evento, abra el mapa, encienda la linterna y más. Los mensajes **nunca se envían solos**: la app se abre con el texto listo y tú pulsas enviar.
+- **Asistente del teléfono en lugar de Gemini:** al mantener pulsado el botón de inicio (o el de encendido) se abre una ventana rápida de Zafiro que ya te está escuchando.
+- **Interfaz nueva:** colores zafiro, un orbe animado que reacciona a tu voz, tarjetas de sugerencias, barra de escritura redondeada y un ícono de gema.
+- **Conexión con Claude Code (MCP):** desde tu laptop, Claude Code puede pedirle acciones a Zafiro. Ver [mcp/zafiro-mcp](mcp/zafiro-mcp/README.md).
+
+## Poner a Zafiro como asistente (en lugar de Gemini)
+
+1. Abre Zafiro > menú (☰) > **Ajustes** > **Asistente del teléfono** y pulsa **Abrir ajustes de asistente**.
+2. En la pantalla que se abre busca **Asistente digital** (o "App de asistente") y elige **Z4firo**.
+   - En Xiaomi / Redmi (HyperOS o MIUI) suele estar en **Ajustes > Aplicaciones > Aplicaciones predeterminadas > Asistente digital**. Si no lo ves, busca "asistente" en el buscador de Ajustes.
+3. Mantén pulsado el botón de inicio. Si usas gestos, en Xiaomi revisa **Ajustes > Ajustes adicionales > Atajos de gestos > Iniciar asistente** (ahí eliges si se abre manteniendo el botón de encendido o deslizando desde una esquina).
+
+La primera vez te pedirá permiso de micrófono. También puedes mantener pulsado el ícono de la app y elegir **Hablar**.
+
 ## Características
 
 - Chat en streaming con Claude. Modelo por defecto `claude-sonnet-5-5`, configurable en Ajustes.
 - Historial de conversaciones guardado con Room: nuevo chat, renombrar y eliminar desde el cajón lateral.
 - Adjuntos: imagen de la galería o de la cámara (base64), PDF (bloque `document`) y archivos de texto (en línea).
 - Búsqueda web en vivo con la herramienta de servidor `web_search_20250305` (máx. 5 búsquedas), con interruptor en la barra inferior y chips de fuentes citadas.
-- Voz: dictado con `SpeechRecognizer` (botón de micrófono) y lectura en voz alta con `TextToSpeech` en cada respuesta.
+- Voz: dictado con `SpeechRecognizer` (botón de micrófono), lectura en voz alta con `TextToSpeech` (por partes, sin leer markdown ni enlaces) y modo conversación.
+- Acciones del teléfono con *tool use* de la API: la app define herramientas (`DeviceToolSpecs`) y las ejecuta con intents de Android (`AndroidDeviceActions`).
 - Generación de imágenes con `/imagine <descripción>` o con el botón de imagen. Se muestra en línea y puedes guardarla.
 - Botón de copiar en cada mensaje y botón de parar mientras responde.
 - Tema oscuro por defecto. La personalidad (prompt del sistema) es editable.
@@ -62,11 +81,21 @@ La app no contiene ninguna clave. Al instalarla:
 
 Si la clave no es válida, la app muestra un aviso en un snackbar. Lo mismo ocurre con el límite de peticiones (429) y con errores de red.
 
+## Pruebas
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+Las pruebas cubren los comandos de voz, el texto que se lee en voz alta, el armado de las llamadas a herramientas en el streaming, los enlaces `zafiro://` y las definiciones de las acciones. En cada pull request, GitHub Actions corre las pruebas, compila el APK y lo deja para descargar en la pestaña **Actions** (artefacto `Z4firo-apk`).
+
 ## Uso
 
 - Escribe tu mensaje y pulsa enviar. Mientras responde, el botón cambia a parar.
 - Clip: adjuntar imagen (galería o cámara), PDF o archivo de texto.
 - Micrófono: dictar el mensaje. El texto se añade al borrador.
+- Botón de ondas (con el cuadro vacío) o auriculares arriba: modo conversación.
+- Pide acciones con naturalidad: "pon música para estudiar en Spotify", "escríbele a Ana por WhatsApp que llego tarde", "despiértame a las 6:30", "abre TikTok".
 - Altavoz bajo cada respuesta: leerla en voz alta.
 - `/imagine un gato astronauta` (o el botón de imagen) genera una imagen. Con el icono de descarga eliges dónde guardarla.
 
@@ -78,8 +107,9 @@ La generación de imágenes usa **Pollinations** (`https://image.pollinations.ai
 
 ```
 com.dremarc.grokbot
-├── data/     Room, EncryptedSharedPreferences, OkHttp + SSE, Pollinations, adjuntos, voz
-├── domain/   modelos, interfaces de repositorio, ImageGenerator
+├── assist/   ventana rápida de asistente (ACTION_ASSIST) y puente zafiro:// para el MCP
+├── data/     Room, EncryptedSharedPreferences, OkHttp + SSE, Pollinations, adjuntos, voz, acciones del teléfono
+├── domain/   modelos, interfaces de repositorio, ImageGenerator, ToolExecutor
 └── ui/       Compose: chat, ajustes, tema, navegación y ViewModels con StateFlow
 ```
 
@@ -91,3 +121,6 @@ Las dependencias se crean a mano en `AppContainer`. Las versiones están central
 - Máximo 5 adjuntos por mensaje. PDF de hasta 20 MB, texto de hasta 512 KB. Las imágenes se reducen a 1568 px en el lado largo y se convierten a JPEG.
 - Los adjuntos se envían solo en el turno en que se añaden. En turnos posteriores el historial conserva el texto del mensaje.
 - La búsqueda web consume búsquedas de tu cuenta de Anthropic y puede tener coste.
+- Con las acciones activadas, cada respuesta que usa una acción hace al menos dos peticiones a la API (una para pedir la acción y otra para contestar con el resultado).
+- "Leer contactos" es opcional: sin ese permiso, Zafiro pide el número o deja que elijas el chat en WhatsApp.
+- Android no deja que una app se ponga sola como asistente: siempre lo eliges tú en Ajustes.
