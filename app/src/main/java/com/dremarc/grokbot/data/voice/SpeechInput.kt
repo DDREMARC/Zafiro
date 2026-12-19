@@ -26,6 +26,7 @@ class SpeechInput(private val context: Context) {
         onFinished: () -> Unit,
         onLevel: (Float) -> Unit = {},
         onNoSpeech: (() -> Unit)? = null,
+        withLanguage: Boolean = true,
     ) {
         release()
         if (!isAvailable()) {
@@ -63,6 +64,12 @@ class SpeechInput(private val context: Context) {
             }
 
             override fun onError(error: Int) {
+                // Some recognizers reject the explicit language: try once more with their own default.
+                if (withLanguage && (error == ERROR_LANGUAGE_NOT_SUPPORTED || error == ERROR_LANGUAGE_UNAVAILABLE)) {
+                    release()
+                    start(onPartialText, onFinalText, onFailure, onFinished, onLevel, onNoSpeech, withLanguage = false)
+                    return
+                }
                 val silent = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                 if (silent && onNoSpeech != null) onNoSpeech() else onFailure(errorMessage(error))
                 release()
@@ -71,7 +78,7 @@ class SpeechInput(private val context: Context) {
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            if (withLanguage) putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
@@ -101,6 +108,15 @@ class SpeechInput(private val context: Context) {
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Sin conexión para el reconocimiento de voz"
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permiso de micrófono denegado"
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "El reconocedor de voz está ocupado"
+        ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE ->
+            "Tu reconocedor de voz no tiene este idioma. Instala el idioma en Ajustes > Voz de Google"
+        SpeechRecognizer.ERROR_CLIENT -> "No pude usar el reconocedor de voz. Inténtalo otra vez"
         else -> "Error de reconocimiento de voz ($error)"
+    }
+
+    private companion object {
+        // SpeechRecognizer constants added in Android 12 (API 31); values are fixed.
+        const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
+        const val ERROR_LANGUAGE_UNAVAILABLE = 13
     }
 }
