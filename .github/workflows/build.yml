@@ -15,7 +15,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      # The Ubuntu runner already has the Android SDK (ANDROID_HOME). setup-android@v3
+      # was removed because it tries to install the retired 'tools' package and fails.
       - name: Pruebas unitarias
         run: chmod +x gradlew && ./gradlew testDebugUnitTest --no-daemon
       - name: Compilar APK de depuración
