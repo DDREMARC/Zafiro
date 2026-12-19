@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -214,6 +217,9 @@ fun SettingsScreen(
                 Text("Cambiar la clave")
             }
 
+            HorizontalDivider()
+            UpdateSection(viewModel)
+
             Button(
                 onClick = { viewModel.save() },
                 modifier = Modifier.fillMaxWidth(),
@@ -298,6 +304,81 @@ private fun AssistantSection() {
     if (!isAssistant) {
         Button(onClick = { AssistantRole.openSettings(context) }, modifier = Modifier.fillMaxWidth()) {
             Text("Abrir ajustes de asistente")
+        }
+    }
+}
+
+/** "Buscar actualización": checks GitHub, downloads the APK and opens Android's installer. */
+@Composable
+private fun UpdateSection(viewModel: SettingsViewModel) {
+    val state by viewModel.updateStatus.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // Coming back from "Instalar apps desconocidas": try the install again.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.retryInstallIfAllowed()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Text("Actualizaciones", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Versión instalada: ${viewModel.currentVersion}",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    when (val current = state) {
+        UpdateUiState.Idle -> Unit
+        UpdateUiState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text("Buscando en GitHub…", modifier = Modifier.padding(start = 10.dp))
+        }
+        UpdateUiState.UpToDate -> Text("Ya tienes la última versión.", color = MaterialTheme.colorScheme.primary)
+        is UpdateUiState.Available -> {
+            Text("Hay una versión nueva: ${current.release.version}", style = MaterialTheme.typography.titleSmall)
+            if (current.release.notes.isNotBlank()) {
+                Text(
+                    current.release.notes,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 6,
+                )
+            }
+            Button(onClick = { viewModel.downloadAndInstall(current.release) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Descargar e instalar")
+            }
+        }
+        is UpdateUiState.Downloading -> {
+            Text("Descargando la versión ${current.release.version}…")
+            LinearProgressIndicator(progress = { current.progress }, modifier = Modifier.fillMaxWidth())
+        }
+        is UpdateUiState.NeedsPermission -> {
+            Text(
+                "Android pide que permitas a Zafiro instalar apps. Activa \"Permitir de esta fuente\" y vuelve aquí.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = { viewModel.openInstallPermission() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Dar permiso")
+            }
+        }
+        is UpdateUiState.ReadyToInstall -> {
+            Text(
+                "Confirma en la pantalla de Android. Si dice \"App no instalada\", desinstala Zafiro una vez " +
+                    "y vuelve a instalarlo: pasa solo la primera vez que cambia la firma.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = { viewModel.retryInstall() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Abrir el instalador otra vez")
+            }
+        }
+        is UpdateUiState.Failed -> Text(current.message, color = MaterialTheme.colorScheme.error)
+    }
+    val busy = state is UpdateUiState.Checking || state is UpdateUiState.Downloading
+    if (state !is UpdateUiState.Available) {
+        OutlinedButton(onClick = { viewModel.checkForUpdate() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            Text("Buscar actualización")
         }
     }
 }

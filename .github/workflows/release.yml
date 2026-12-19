@@ -1,4 +1,7 @@
 name: Release APK
+# Builds Z4firo.apk for a tag like v1.2.0 and publishes it as a GitHub release.
+# The APK is always signed with Zafiro's own key (repository secrets), so the
+# "Buscar actualización" button can install it over the previous version.
 on:
   push:
     tags: ['v*']
@@ -16,10 +19,60 @@ jobs:
           java-version: 17
       # The Ubuntu runner already has the Android SDK (ANDROID_HOME). setup-android@v3
       # was removed because it tries to install the retired 'tools' package and fails.
+
+      - name: Comprobar que es una etiqueta de versión
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != "tag" || ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Lanza este flujo con una etiqueta como v1.2.0 (ahora es '$GITHUB_REF_NAME')."
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          IFS=. read -r major minor patch <<< "$version"
+          echo "ZAFIRO_VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "ZAFIRO_VERSION_CODE=$((major * 10000 + minor * 100 + patch))" >> "$GITHUB_ENV"
+
+      - name: Preparar la clave de firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ZAFIRO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ZAFIRO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ZAFIRO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ZAFIRO_KEY_PASSWORD }}
+        run: |
+          missing=()
+          [[ -z "$KEYSTORE_BASE64" ]] && missing+=(ZAFIRO_KEYSTORE_BASE64)
+          [[ -z "$KEYSTORE_PASSWORD" ]] && missing+=(ZAFIRO_KEYSTORE_PASSWORD)
+          [[ -z "$KEY_ALIAS" ]] && missing+=(ZAFIRO_KEY_ALIAS)
+          [[ -z "$KEY_PASSWORD" ]] && missing+=(ZAFIRO_KEY_PASSWORD)
+          if (( ${#missing[@]} )); then
+            echo "::error::Faltan secretos para firmar el APK: ${missing[*]}. Créalos en Settings > Secrets and variables > Actions (los pasos están en el README)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/zafiro.jks"
+          {
+            echo "ZAFIRO_KEYSTORE_PATH=$RUNNER_TEMP/zafiro.jks"
+            echo "ZAFIRO_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ZAFIRO_KEY_ALIAS=$KEY_ALIAS"
+            echo "ZAFIRO_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Verificar la firma
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee firma.txt
+          if grep -q "CN=Android Debug" firma.txt; then
+            echo "::error::El APK quedó firmado con la clave de depuración, no con la de Zafiro."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/zafiro.jks"
+
       - run: cp app/build/outputs/apk/debug/app-debug.apk Z4firo.apk
       - uses: softprops/action-gh-release@v2
         with:
           files: Z4firo.apk
           name: Z4firo ${{ github.ref_name }}
-          body: APK de depuración. Instálalo y pega tu API key de Anthropic en Ajustes.
+          body: |
+            Zafiro ${{ env.ZAFIRO_VERSION_NAME }}.
+            Si ya tienes Zafiro, actualízalo desde Ajustes > Actualizaciones > Buscar actualización.
+            Si es tu primera instalación, descarga Z4firo.apk y pega tu API key de Anthropic en Ajustes.

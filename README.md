@@ -13,6 +13,28 @@ App Android nativa (Kotlin, Jetpack Compose, Material 3) de chat inspirada en Gr
 - **Interfaz nueva:** colores zafiro, un orbe animado que reacciona a tu voz, tarjetas de sugerencias, barra de escritura redondeada y un ícono de gema.
 - **Conexión con Claude Code (MCP):** desde tu laptop, Claude Code puede pedirle acciones a Zafiro. Ver [mcp/zafiro-mcp](mcp/zafiro-mcp/README.md).
 
+## Actualizar Zafiro desde la app
+
+En **Ajustes > Actualizaciones > Buscar actualización**, Zafiro mira la última versión publicada en GitHub, descarga el APK y abre el instalador de Android, donde tú confirmas. La primera vez Android pide permitir a Zafiro "instalar apps de esta fuente".
+
+Para que una versión se instale encima de la anterior, todas deben estar firmadas con **la misma clave**. Eso se prepara una sola vez:
+
+1. En Termux, instala Java y crea la clave (te pedirá contraseñas; anótalas):
+   ```bash
+   pkg install openjdk-17
+   keytool -genkeypair -v -keystore zafiro.jks -alias zafiro -keyalg RSA -keysize 2048 -validity 10000
+   base64 -w 0 zafiro.jks > zafiro.jks.txt
+   ```
+2. En GitHub: repositorio > **Settings > Secrets and variables > Actions > New repository secret**. Crea cuatro secretos:
+   - `ZAFIRO_KEYSTORE_BASE64`: todo el texto de `zafiro.jks.txt`.
+   - `ZAFIRO_KEYSTORE_PASSWORD`: la contraseña del almacén.
+   - `ZAFIRO_KEY_ALIAS`: `zafiro`.
+   - `ZAFIRO_KEY_PASSWORD`: la contraseña de la clave (si no pusiste otra, la misma).
+3. Guarda `zafiro.jks` y las contraseñas en un lugar seguro y **nunca** lo subas al repositorio. Si la pierdes, las versiones nuevas ya no se podrán instalar encima.
+4. Publica una versión creando una etiqueta: `git tag v1.2.0 && git push origin v1.2.0`. El flujo **Release APK** toma la versión de la etiqueta, firma el APK con tu clave y lo publica. Si falta algún secreto, el flujo se detiene y dice cuál.
+
+La primera vez que instales una versión firmada con tu clave, Android dirá "App no instalada" porque la versión vieja tenía otra firma: desinstala Zafiro **una sola vez** e instala la nueva. Desde ahí, las actualizaciones se instalan encima sin perder nada.
+
 ## Poner a Zafiro como asistente (en lugar de Gemini)
 
 1. Abre Zafiro > menú (☰) > **Ajustes** > **Asistente del teléfono** y pulsa **Abrir ajustes de asistente**.

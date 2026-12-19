@@ -44,7 +44,7 @@ fun AppNavHost(container: AppContainer) {
 
         composable(Routes.SETTINGS) {
             val viewModel: SettingsViewModel = viewModel(
-                factory = viewModelFactoryOf { SettingsViewModel(container.settingsRepository) },
+                factory = viewModelFactoryOf { SettingsViewModel(container.settingsRepository, container.appUpdater) },
             )
             SettingsScreen(
                 viewModel = viewModel,
