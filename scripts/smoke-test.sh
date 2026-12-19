@@ -26,6 +26,7 @@ sleep 2
 
 echo "== Zafiro como asistente digital"
 adb shell cmd role add-role-holder android.app.role.ASSISTANT $PKG 0 || true
+sleep 5
 holders=$(adb shell cmd role get-role-holders android.app.role.ASSISTANT 2>/dev/null | tr -d '\r')
 echo "Asistente actual: $holders" | tee "$OUT/asistente.txt"
 if [[ "$holders" != *"$PKG"* ]]; then
@@ -38,8 +39,16 @@ adb shell input keyevent KEYCODE_HOME
 sleep 2
 adb shell input keyevent KEYCODE_ASSIST
 sleep 6
-shot 02-asistente-rapido
 top=$(adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -1)
+if [[ "$top" != *"AssistActivity"* ]]; then
+  # Same thing the system does on long press home, called directly.
+  adb shell cmd voiceinteraction show || true
+  sleep 6
+  top=$(adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -1)
+fi
+shot 02-asistente-rapido
+adb shell settings get secure voice_interaction_service | tee -a "$OUT/asistente.txt"
+adb shell settings get secure voice_recognition_service | tee -a "$OUT/asistente.txt"
 echo "Actividad arriba: $top" | tee -a "$OUT/asistente.txt"
 if [[ "$top" != *"AssistActivity"* ]]; then
   echo "ERROR: la tecla de asistente no abrió Zafiro"

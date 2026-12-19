@@ -16,7 +16,8 @@ class SpeechInput(private val context: Context) {
 
     private var recognizer: SpeechRecognizer? = null
 
-    fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
+    fun isAvailable(): Boolean =
+        RecognizerPicker.pick(context) != null || SpeechRecognizer.isRecognitionAvailable(context)
 
     fun start(
         onPartialText: (String) -> Unit,
@@ -32,7 +33,14 @@ class SpeechInput(private val context: Context) {
             onFinished()
             return
         }
-        val created = SpeechRecognizer.createSpeechRecognizer(context)
+        // Always talk to the real recognizer: once Zafiro is the assistant, the default one is
+        // Zafiro's own forwarding service.
+        val target = RecognizerPicker.pick(context)
+        val created = if (target != null) {
+            SpeechRecognizer.createSpeechRecognizer(context, target)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        }
         created.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}

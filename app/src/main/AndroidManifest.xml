@@ -131,6 +131,36 @@
                 android:resource="@mipmap/ic_launcher" />
         </activity>
 
+        <!-- Digital assistant service (what Gemini also uses): long press home/power. -->
+        <service
+            android:name=".assist.ZafiroVoiceInteractionService"
+            android:exported="true"
+            android:label="@string/assist_label"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".assist.ZafiroSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <!-- Required for assistants; forwards to the phone's real recognizer. -->
+        <service
+            android:name=".assist.ZafiroRecognitionService"
+            android:exported="true"
+            android:label="@string/assist_label">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/recognition_service" />
+        </service>
+
         <!-- zafiro:// links from the MCP server on the laptop (adb). Requires the token. -->
         <activity
             android:name=".assist.BridgeActivity"

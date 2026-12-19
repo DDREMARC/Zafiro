@@ -118,6 +118,7 @@ class AssistActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_QUERY = "com.dremarc.grokbot.extra.QUERY"
+        const val EXTRA_FROM_SESSION = "com.dremarc.grokbot.extra.FROM_SESSION"
     }
 }
 
