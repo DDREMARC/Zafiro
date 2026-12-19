@@ -1,14 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Simple chat bubble with a spark, drawn in the 108x108 adaptive icon safe zone. -->
+<!-- Faceted sapphire gem in the 108x108 adaptive icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M30,34 H78 A8,8 0 0 1 86,42 V66 A8,8 0 0 1 78,74 H54 L40,86 V74 H30 A8,8 0 0 1 22,66 V42 A8,8 0 0 1 30,34 Z" />
-    <path
-        android:fillColor="#FF0B0B0F"
-        android:pathData="M54,44 L58,54 L68,58 L58,62 L54,72 L50,62 L40,58 L50,54 Z" />
+    <!-- Gem body -->
+    <path android:pathData="M38,34 L70,34 L82,48 L54,82 L26,48 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="26"
+                android:startY="34"
+                android:endX="82"
+                android:endY="82">
+                <item android:offset="0" android:color="#FF33D1FF" />
+                <item android:offset="0.5" android:color="#FF3D7BFF" />
+                <item android:offset="1" android:color="#FF8A5CFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Facets -->
+    <path android:fillColor="#40FFFFFF" android:pathData="M38,34 L46,48 L26,48 Z" />
+    <path android:fillColor="#66FFFFFF" android:pathData="M46,48 L54,34 L62,48 Z" />
+    <path android:fillColor="#26FFFFFF" android:pathData="M70,34 L82,48 L62,48 Z" />
+    <path android:fillColor="#1AFFFFFF" android:pathData="M46,48 L54,82 L26,48 Z" />
+    <path android:fillColor="#33000000" android:pathData="M62,48 L82,48 L54,82 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#80FFFFFF" android:strokeWidth="1"
+        android:pathData="M26,48 L82,48 M38,34 L46,48 L54,34 L62,48 L70,34 M46,48 L54,82 L62,48" />
 </vector>

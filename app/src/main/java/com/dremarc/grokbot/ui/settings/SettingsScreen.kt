@@ -1,5 +1,9 @@
 package com.dremarc.grokbot.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -19,6 +24,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -28,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,10 +42,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dremarc.grokbot.assist.AssistantRole
+import com.dremarc.grokbot.ui.common.copyToClipboard
 import com.dremarc.grokbot.domain.model.AppSettings
 import com.dremarc.grokbot.ui.common.UiEvent
 
@@ -51,6 +66,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     val draft by viewModel.draft.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showKey by remember { mutableStateOf(false) }
 
@@ -150,6 +166,54 @@ fun SettingsScreen(
                 onCheckedChange = { value -> viewModel.edit { it.copy(darkTheme = value) } },
             )
 
+            HorizontalDivider()
+            Text("Voz", style = MaterialTheme.typography.titleMedium)
+            SwitchRow(
+                title = "Leer cada respuesta en voz alta",
+                subtitle = "En el modo conversación (icono de auriculares) siempre se leen.",
+                checked = draft.autoSpeak,
+                onCheckedChange = { value -> viewModel.edit { it.copy(autoSpeak = value) } },
+            )
+
+            HorizontalDivider()
+            Text("Acciones en el teléfono", style = MaterialTheme.typography.titleMedium)
+            SwitchRow(
+                title = "Dejar que Zafiro use el teléfono",
+                subtitle = "WhatsApp, SMS, música, alarmas, apps, mapa, linterna… Los mensajes nunca se envían solos: tú pulsas enviar.",
+                checked = draft.deviceActionsEnabled,
+                onCheckedChange = { value -> viewModel.edit { it.copy(deviceActionsEnabled = value) } },
+            )
+            PermissionRow(
+                title = "Leer contactos",
+                subtitle = "Para escribir a alguien por su nombre (\"manda un WhatsApp a Ana\").",
+                permission = Manifest.permission.READ_CONTACTS,
+            )
+
+            HorizontalDivider()
+            AssistantSection()
+
+            HorizontalDivider()
+            Text("Conexión con Claude Code (MCP)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "El servidor MCP de la carpeta mcp/ del proyecto usa esta clave para pedirle acciones a Zafiro " +
+                    "desde tu laptop. No la compartas.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = draft.bridgeToken,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { copyToClipboard(context, draft.bridgeToken) }) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = "Copiar clave")
+                }
+            }
+            TextButton(onClick = { viewModel.regenerateBridgeToken() }) {
+                Text("Cambiar la clave")
+            }
+
             Button(
                 onClick = { viewModel.save() },
                 modifier = Modifier.fillMaxWidth(),
@@ -165,12 +229,75 @@ private fun SwitchRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun PermissionRow(title: String, subtitle: String, permission: String) {
+    val context = LocalContext.current
+    var granted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED)
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (granted) {
+            Text("Activado", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        } else {
+            OutlinedButton(onClick = { launcher.launch(permission) }) { Text("Permitir") }
+        }
+    }
+}
+
+/** Explains how to make Zafiro the phone's digital assistant (instead of Gemini). */
+@Composable
+private fun AssistantSection() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isAssistant by remember { mutableStateOf(AssistantRole.isZafiroAssistant(context)) }
+    // Re-check when coming back from the system settings.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) isAssistant = AssistantRole.isZafiroAssistant(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Text("Asistente del teléfono", style = MaterialTheme.typography.titleMedium)
+    Text(
+        text = if (isAssistant) {
+            "Zafiro es tu asistente digital. Mantén pulsado el botón de inicio (o el de encendido, según tu teléfono) para hablarle."
+        } else {
+            "Pon a Zafiro en lugar de Gemini: en el ajuste que se abre, entra en \"Asistente digital\" (o \"App de asistente\") y elige Z4firo. " +
+                "Luego mantén pulsado el botón de inicio para hablarle."
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (!isAssistant) {
+        Button(onClick = { AssistantRole.openSettings(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Abrir ajustes de asistente")
+        }
     }
 }

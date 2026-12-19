@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dremarc.grokbot.domain.model.Conversation
+import com.dremarc.grokbot.ui.components.ZafiroOrb
+import com.dremarc.grokbot.ui.theme.gradientTitle
 
 @Composable
 fun ConversationDrawer(
@@ -43,11 +45,17 @@ fun ConversationDrawer(
     onOpenSettings: () -> Unit,
 ) {
     ModalDrawerSheet(modifier = Modifier.width(300.dp)) {
-        Text(
-            text = "Z4firo",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 12.dp),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(start = 24.dp, top = 24.dp, bottom = 12.dp),
+        ) {
+            ZafiroOrb(size = 32.dp)
+            Text(
+                text = "Zafiro",
+                style = gradientTitle(MaterialTheme.typography.titleLarge),
+            )
+        }
         NavigationDrawerItem(
             label = { Text("Nuevo chat") },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },

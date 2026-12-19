@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long press on the app icon: "Hablar con Zafiro" opens the quick assistant. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="talk"
+        android:shortcutLongLabel="@string/shortcut_talk_long"
+        android:shortcutShortLabel="@string/shortcut_talk_short">
+        <intent
+            android:action="android.intent.action.ASSIST"
+            android:targetClass="com.dremarc.grokbot.assist.AssistActivity"
+            android:targetPackage="com.dremarc.grokbot" />
+    </shortcut>
+</shortcuts>

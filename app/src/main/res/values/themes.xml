@@ -7,4 +7,18 @@
         <item name="android:statusBarColor">@color/gb_background</item>
         <item name="android:navigationBarColor">@color/gb_background</item>
     </style>
+
+    <!-- Quick assistant: transparent window, Compose draws the card and the dim. -->
+    <style name="Theme.GrokBot.Assist" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
+
+    <!-- Bridge for zafiro:// links: nothing is drawn. -->
+    <style name="Theme.GrokBot.Invisible" parent="android:Theme.Translucent.NoTitleBar" />
 </resources>

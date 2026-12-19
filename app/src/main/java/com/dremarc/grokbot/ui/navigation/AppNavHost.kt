@@ -31,11 +31,13 @@ fun AppNavHost(container: AppContainer) {
                         imageGenerator = container.imageGenerator,
                         media = container.mediaRepository,
                         settings = container.settingsRepository,
+                        tools = container.deviceActions,
                     )
                 },
             )
             ChatScreen(
                 viewModel = viewModel,
+                openConversationRequest = container.openConversationRequest,
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }

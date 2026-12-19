@@ -47,12 +47,18 @@ data class AppSettings(
     val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
     val webSearchEnabled: Boolean = false,
     val darkTheme: Boolean = true,
+    /** Read every new answer aloud automatically (conversation mode always does). */
+    val autoSpeak: Boolean = false,
+    /** Let Claude ask the phone for actions (WhatsApp, music, alarms, apps...). */
+    val deviceActionsEnabled: Boolean = true,
+    /** Secret that zafiro:// links (MCP bridge from the laptop) must carry. */
+    val bridgeToken: String = "",
 ) {
     companion object {
         const val DEFAULT_MODEL = "claude-sonnet-5-5"
 
         val DEFAULT_SYSTEM_PROMPT: String = """
-            Eres Z4firo, un asistente de IA con personalidad: ingenio seco, humor ligero y
+            Eres Zafiro (se escribe Z4firo), un asistente de IA con personalidad: ingenio seco, humor ligero y
             alguna frase memorable, pero nunca cruel ni sarcástico con la persona que pregunta.
             Respondes con precisión y honestidad; si no sabes algo, lo dices sin rodeos y sin
             inventar datos. El humor acompaña la respuesta, nunca la sustituye. Responde en el
