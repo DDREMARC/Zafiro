@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.HeadsetOff
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -435,6 +436,8 @@ fun ChatScreen(
                 EmptyState(
                     modifier = Modifier.padding(padding).fillMaxSize(),
                     voiceState = voiceState,
+                    hasApiKey = state.hasApiKey,
+                    onOpenSettings = onOpenSettings,
                     onSuggestion = { suggestion ->
                         viewModel.sendText(suggestion.prompt, webSearch = suggestion.webSearch)
                     },
@@ -566,6 +569,8 @@ private val SUGGESTIONS = listOf(
 private fun EmptyState(
     modifier: Modifier,
     voiceState: VoiceState,
+    hasApiKey: Boolean,
+    onOpenSettings: () -> Unit,
     onSuggestion: (Suggestion) -> Unit,
 ) {
     Column(
@@ -590,6 +595,10 @@ private fun EmptyState(
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(28.dp))
+        if (!hasApiKey) {
+            SetupCard(onOpenSettings = onOpenSettings)
+            Spacer(modifier = Modifier.height(20.dp))
+        }
         SUGGESTIONS.chunked(2).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -604,6 +613,39 @@ private fun EmptyState(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}
+
+/** Shown on the first run, until an API key is saved in Ajustes. */
+@Composable
+private fun SetupCard(onOpenSettings: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Para empezar, añade tu API key de Anthropic",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Empieza por \"sk-ant-\". Se guarda cifrada en este teléfono.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(onClick = onOpenSettings) {
+                Text("Abrir Ajustes")
+            }
         }
     }
 }
