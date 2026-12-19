@@ -72,6 +72,13 @@ sleep 4
 shot 03-asistente-atajo
 
 adb logcat -d > "$OUT/logcat.txt"
+
+# Also print the screenshots (base64) so they can be read from the job log.
+for f in "$OUT"/*.png; do
+  echo "BEGIN_PNG $(basename "$f")"
+  base64 -w 120 "$f"
+  echo "END_PNG"
+done
 if crashed; then
   echo "ERROR: la app se cerró de golpe"
   adb logcat -d -b crash | tee "$OUT/crash.txt"
