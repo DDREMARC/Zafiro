@@ -6,6 +6,7 @@ import com.dremarc.grokbot.domain.model.ChatMessage
 import com.dremarc.grokbot.domain.model.Conversation
 import com.dremarc.grokbot.domain.model.NewMessage
 import com.dremarc.grokbot.domain.model.StreamEvent
+import com.dremarc.grokbot.domain.tools.ToolExecutor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -16,6 +17,10 @@ interface AssistantRepository {
         history: List<ChatMessage>,
         userText: String,
         attachments: List<Attachment>,
+        /** Phone actions Claude may request; null disables them. */
+        tools: ToolExecutor? = null,
+        /** The answer will be spoken: ask for short, plain sentences. */
+        voiceMode: Boolean = false,
     ): Flow<StreamEvent>
 }
 

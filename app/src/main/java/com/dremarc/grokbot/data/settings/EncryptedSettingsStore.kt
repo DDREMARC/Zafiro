@@ -28,6 +28,9 @@ class EncryptedSettingsStore(context: Context) : SettingsRepository {
             .putString(KEY_SYSTEM_PROMPT, settings.systemPrompt)
             .putBoolean(KEY_WEB_SEARCH, settings.webSearchEnabled)
             .putBoolean(KEY_DARK_THEME, settings.darkTheme)
+            .putBoolean(KEY_AUTO_SPEAK, settings.autoSpeak)
+            .putBoolean(KEY_DEVICE_ACTIONS, settings.deviceActionsEnabled)
+            .putString(KEY_BRIDGE_TOKEN, settings.bridgeToken)
             .apply()
         state.value = settings
     }
@@ -40,15 +43,29 @@ class EncryptedSettingsStore(context: Context) : SettingsRepository {
             ?: AppSettings.DEFAULT_SYSTEM_PROMPT,
         webSearchEnabled = prefs.getBoolean(KEY_WEB_SEARCH, false),
         darkTheme = prefs.getBoolean(KEY_DARK_THEME, true),
+        autoSpeak = prefs.getBoolean(KEY_AUTO_SPEAK, false),
+        deviceActionsEnabled = prefs.getBoolean(KEY_DEVICE_ACTIONS, true),
+        bridgeToken = prefs.getString(KEY_BRIDGE_TOKEN, null)?.takeIf { it.isNotBlank() }
+            ?: newBridgeToken().also { prefs.edit().putString(KEY_BRIDGE_TOKEN, it).apply() },
     )
 
-    private companion object {
-        const val FILE_NAME = "grokbot_secure_prefs"
-        const val KEY_API_KEY = "anthropic_api_key"
-        const val KEY_MODEL = "model_id"
-        const val KEY_SYSTEM_PROMPT = "system_prompt"
-        const val KEY_WEB_SEARCH = "web_search_enabled"
-        const val KEY_DARK_THEME = "dark_theme"
+    companion object {
+        private const val FILE_NAME = "grokbot_secure_prefs"
+        private const val KEY_API_KEY = "anthropic_api_key"
+        private const val KEY_MODEL = "model_id"
+        private const val KEY_SYSTEM_PROMPT = "system_prompt"
+        private const val KEY_WEB_SEARCH = "web_search_enabled"
+        private const val KEY_DARK_THEME = "dark_theme"
+        private const val KEY_AUTO_SPEAK = "auto_speak"
+        private const val KEY_DEVICE_ACTIONS = "device_actions"
+        private const val KEY_BRIDGE_TOKEN = "bridge_token"
+
+        /** Random 24-character token for the zafiro:// bridge (MCP from the laptop). */
+        fun newBridgeToken(): String {
+            val alphabet = "abcdefghijkmnpqrstuvwxyz23456789"
+            val random = java.security.SecureRandom()
+            return (1..24).map { alphabet[random.nextInt(alphabet.length)] }.joinToString("")
+        }
 
         /**
          * Keystore can fail on some devices (corrupted key or file). In that case the

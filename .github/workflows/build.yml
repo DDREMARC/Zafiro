@@ -1,0 +1,32 @@
+name: Compilar y probar
+# Runs on every pull request: compiles the debug APK,
+# runs the unit tests and uploads the APK as a downloadable artifact (no release).
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Pruebas unitarias
+        run: chmod +x gradlew && ./gradlew testDebugUnitTest --no-daemon
+      - name: Compilar APK de depuración
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reporte-pruebas
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Z4firo-apk
+          path: app/build/outputs/apk/debug/app-debug.apk

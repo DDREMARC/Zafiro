@@ -22,12 +22,16 @@ internal object MessagesRequestBuilder {
         history: List<ChatMessage>,
         userText: String,
         attachments: List<Attachment>,
+        extraTurns: List<JsonObject> = emptyList(),
+        deviceTools: List<JsonObject> = emptyList(),
+        voiceMode: Boolean = false,
     ): JsonObject = buildJsonObject {
         put("model", settings.model.ifBlank { AppSettings.DEFAULT_MODEL })
         put("max_tokens", MAX_TOKENS)
         put("stream", true)
-        if (settings.systemPrompt.isNotBlank()) {
-            put("system", settings.systemPrompt)
+        val system = systemPrompt(settings.systemPrompt, deviceTools.isNotEmpty(), voiceMode)
+        if (system.isNotBlank()) {
+            put("system", system)
         }
 
         putJsonArray("messages") {
@@ -58,20 +62,53 @@ internal object MessagesRequestBuilder {
                     )
                 },
             )
+            // Earlier rounds of this same turn: assistant tool calls and their results.
+            extraTurns.forEach { add(it) }
         }
 
-        if (settings.webSearchEnabled) {
+        if (settings.webSearchEnabled || deviceTools.isNotEmpty()) {
             putJsonArray("tools") {
-                add(
-                    buildJsonObject {
-                        put("type", "web_search_20250305")
-                        put("name", "web_search")
-                        put("max_uses", WEB_SEARCH_MAX_USES)
-                    },
-                )
+                if (settings.webSearchEnabled) {
+                    add(
+                        buildJsonObject {
+                            put("type", "web_search_20250305")
+                            put("name", "web_search")
+                            put("max_uses", WEB_SEARCH_MAX_USES)
+                        },
+                    )
+                }
+                deviceTools.forEach { add(it) }
             }
         }
     }
+
+    /** The user's personality prompt plus what Zafiro can do on the phone. */
+    fun systemPrompt(base: String, hasDeviceTools: Boolean, voiceMode: Boolean): String = buildString {
+        append(base.trim())
+        if (hasDeviceTools) {
+            if (isNotEmpty()) append("\n\n")
+            append(DEVICE_PROMPT)
+        }
+        if (voiceMode) {
+            if (isNotEmpty()) append("\n\n")
+            append(VOICE_PROMPT)
+        }
+    }
+
+    private val DEVICE_PROMPT = """
+        Vives dentro del teléfono Android del usuario como la app Zafiro. Tienes herramientas para
+        actuar en el teléfono: preparar mensajes de WhatsApp o SMS, poner música, abrir apps,
+        poner alarmas y temporizadores, crear eventos, abrir mapas, encender la linterna y más.
+        Úsalas cuando el usuario pida una acción en su teléfono. Los mensajes nunca se envían solos:
+        la app correspondiente se abre con el texto listo y el usuario confirma el envío. Díselo así,
+        sin afirmar que ya se envió. Si falta un dato imprescindible (por ejemplo, a quién escribir),
+        pregúntalo antes de usar la herramienta.
+    """.trimIndent()
+
+    private val VOICE_PROMPT = """
+        Ahora hablas por voz: tu respuesta se leerá en voz alta. Responde en una a tres frases cortas,
+        con lenguaje natural y sin markdown, listas, tablas, emojis ni enlaces.
+    """.trimIndent()
 
     private fun Role.apiName(): String = when (this) {
         Role.USER -> "user"

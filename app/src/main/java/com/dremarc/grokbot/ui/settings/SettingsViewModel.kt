@@ -1,6 +1,7 @@
 package com.dremarc.grokbot.ui.settings
 
 import androidx.lifecycle.ViewModel
+import com.dremarc.grokbot.data.settings.EncryptedSettingsStore
 import com.dremarc.grokbot.domain.model.AppSettings
 import com.dremarc.grokbot.domain.repository.SettingsRepository
 import com.dremarc.grokbot.ui.common.UiEvent
@@ -29,6 +30,14 @@ class SettingsViewModel(
 
     fun restoreDefaultPrompt() {
         editing.update { it.copy(systemPrompt = AppSettings.DEFAULT_SYSTEM_PROMPT) }
+    }
+
+    fun regenerateBridgeToken() {
+        val token = EncryptedSettingsStore.newBridgeToken()
+        editing.update { it.copy(bridgeToken = token) }
+        // Saved at once: the old token must stop working now.
+        settings.save(settings.settings.value.copy(bridgeToken = token))
+        events.trySend(UiEvent.Message("Clave cambiada. Actualízala en tu laptop."))
     }
 
     fun save() {

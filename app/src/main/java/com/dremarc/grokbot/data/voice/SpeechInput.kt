@@ -23,6 +23,8 @@ class SpeechInput(private val context: Context) {
         onFinalText: (String) -> Unit,
         onFailure: (String) -> Unit,
         onFinished: () -> Unit,
+        onLevel: (Float) -> Unit = {},
+        onNoSpeech: (() -> Unit)? = null,
     ) {
         release()
         if (!isAvailable()) {
@@ -34,7 +36,10 @@ class SpeechInput(private val context: Context) {
         created.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) {
+                // rmsdB goes roughly from -2 (silence) to 10 (loud voice): map it to 0..1.
+                onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
+            }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -50,7 +55,8 @@ class SpeechInput(private val context: Context) {
             }
 
             override fun onError(error: Int) {
-                onFailure(errorMessage(error))
+                val silent = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                if (silent && onNoSpeech != null) onNoSpeech() else onFailure(errorMessage(error))
                 release()
                 onFinished()
             }
@@ -60,6 +66,10 @@ class SpeechInput(private val context: Context) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            // Give people a moment to think before the recogniser decides they finished.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1_500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1_500L)
         }
         recognizer = created
         created.startListening(intent)

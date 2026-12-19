@@ -18,6 +18,7 @@ import com.dremarc.grokbot.domain.repository.AssistantRepository
 import com.dremarc.grokbot.domain.repository.ConversationRepository
 import com.dremarc.grokbot.domain.repository.MediaRepository
 import com.dremarc.grokbot.domain.repository.SettingsRepository
+import com.dremarc.grokbot.domain.tools.ToolExecutor
 import com.dremarc.grokbot.ui.common.UiEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -40,7 +41,7 @@ import java.io.IOException
 data class ChatUiState(
     val conversations: List<Conversation> = emptyList(),
     val activeConversationId: String? = null,
-    val activeTitle: String = "Z4firo",
+    val activeTitle: String = "Zafiro",
     val messages: List<ChatMessage> = emptyList(),
     /** Partial answer of the stream belonging to the active conversation, or null. */
     val streamingText: String? = null,
@@ -50,7 +51,13 @@ data class ChatUiState(
     val draft: String = "",
     val attachments: List<Attachment> = emptyList(),
     val webSearchEnabled: Boolean = false,
+    /** Phone actions run during the current answer ("Preparando WhatsApp…"). */
+    val toolActivity: List<ToolLine> = emptyList(),
+    val autoSpeak: Boolean = false,
 )
+
+/** One phone action shown under the answer while it streams. */
+data class ToolLine(val label: String, val done: Boolean = false, val failed: Boolean = false, val detail: String? = null)
 
 /** Input and transient state that is not persisted. */
 private data class Transient(
@@ -61,6 +68,7 @@ private data class Transient(
     val streamingText: String = "",
     val streamingSources: List<WebSource> = emptyList(),
     val isGeneratingImage: Boolean = false,
+    val toolActivity: List<ToolLine> = emptyList(),
 )
 
 class ChatViewModel(
@@ -69,6 +77,7 @@ class ChatViewModel(
     private val imageGenerator: ImageGenerator,
     private val media: MediaRepository,
     private val settings: SettingsRepository,
+    private val tools: ToolExecutor? = null,
 ) : ViewModel() {
 
     private val activeId = MutableStateFlow<String?>(null)
@@ -94,7 +103,7 @@ class ChatViewModel(
         ChatUiState(
             conversations = list,
             activeConversationId = id,
-            activeTitle = list.firstOrNull { it.id == id }?.title ?: "Z4firo",
+            activeTitle = list.firstOrNull { it.id == id }?.title ?: "Zafiro",
             messages = msgs,
             streamingText = if (streamingHere) t.streamingText else null,
             streamingSources = if (streamingHere) t.streamingSources else emptyList(),
@@ -103,6 +112,8 @@ class ChatViewModel(
             draft = t.draft,
             attachments = t.attachments,
             webSearchEnabled = s.webSearchEnabled,
+            toolActivity = if (streamingHere) t.toolActivity else emptyList(),
+            autoSpeak = s.autoSpeak,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ChatUiState())
 
@@ -163,8 +174,16 @@ class ChatViewModel(
         }
     }
 
+    /** Sends [text] directly (voice input, suggestion cards), ignoring the typed draft. */
+    fun sendText(text: String, spoken: Boolean = false, webSearch: Boolean = false) {
+        if (text.isBlank()) return
+        if (webSearch && !settings.settings.value.webSearchEnabled) setWebSearch(true)
+        transient.update { it.copy(draft = text) }
+        send(spoken)
+    }
+
     /** Sends the draft. Commands starting with /imagine go to the image generator. */
-    fun send() {
+    fun send(spoken: Boolean = false) {
         val current = transient.value
         if (current.isStreaming || current.isGeneratingImage) return
         val text = current.draft.trim()
@@ -179,6 +198,7 @@ class ChatViewModel(
         val appSettings = settings.settings.value
         if (appSettings.apiKey.isBlank()) {
             notify(AppError.MissingApiKey.userMessage)
+            if (spoken) events.trySend(UiEvent.ReplyFailed(AppError.MissingApiKey.userMessage, spoken = true))
             return
         }
 
@@ -190,10 +210,11 @@ class ChatViewModel(
                 streamingConversationId = activeId.value,
                 streamingText = "",
                 streamingSources = emptyList(),
+                toolActivity = emptyList(),
             )
         }
         streamJob = viewModelScope.launch {
-            runStream(text, attachments, appSettings)
+            runStream(text, attachments, appSettings, spoken)
         }
     }
 
@@ -224,6 +245,7 @@ class ChatViewModel(
         text: String,
         attachments: List<Attachment>,
         appSettings: AppSettings,
+        spoken: Boolean,
     ) {
         val conversationId = activeId.value
             ?: conversations.createConversation(titleFor(text, attachments)).also { activeId.value = it }
@@ -243,8 +265,18 @@ class ChatViewModel(
 
         val answer = StringBuilder()
         var sources: List<WebSource> = emptyList()
+        val actions = mutableListOf<ToolLine>()
+        var failure: String? = null
+        val deviceTools = tools?.takeIf { appSettings.deviceActionsEnabled }
         try {
-            assistant.streamReply(appSettings, history, text, attachments).collect { event ->
+            assistant.streamReply(
+                settings = appSettings,
+                history = history,
+                userText = text,
+                attachments = attachments,
+                tools = deviceTools,
+                voiceMode = spoken,
+            ).collect { event ->
                 when (event) {
                     is StreamEvent.TextDelta -> {
                         answer.append(event.text)
@@ -254,29 +286,54 @@ class ChatViewModel(
                         sources = event.sources
                         transient.update { it.copy(streamingSources = event.sources) }
                     }
+                    is StreamEvent.ToolActivity -> {
+                        val line = ToolLine(
+                            label = event.label,
+                            done = event.result != null,
+                            failed = event.isError,
+                            detail = event.result,
+                        )
+                        // The "running" line is replaced by its result.
+                        val last = actions.lastOrNull()
+                        if (line.done && last != null && !last.done && last.label == line.label) {
+                            actions[actions.lastIndex] = line
+                        } else {
+                            actions += line
+                        }
+                        transient.update { it.copy(toolActivity = actions.toList()) }
+                    }
                 }
             }
         } catch (e: ChatException) {
-            notify(e.error.userMessage)
+            failure = e.error.userMessage
         } catch (e: IOException) {
-            notify(AppError.Network.userMessage)
+            failure = AppError.Network.userMessage
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            notify(AppError.Unknown(e.message ?: "desconocido").userMessage)
+            failure = AppError.Unknown(e.message ?: "desconocido").userMessage
         } finally {
             // Runs even when the user pressed Stop: keep the partial answer.
             withContext(NonCancellable) {
-                if (answer.isNotEmpty()) {
+                failure?.let { message ->
+                    notify(message)
+                    events.trySend(UiEvent.ReplyFailed(message, spoken))
+                }
+                val finalText = answer.toString().trim()
+                if (finalText.isNotEmpty() || actions.isNotEmpty()) {
+                    // Actions are kept in the saved text as a quote line, e.g. "> ⚡ Abrí Spotify".
+                    val stored = ToolLines.format(actions, finalText)
                     runCatching {
                         conversations.addMessage(
                             NewMessage(
                                 conversationId = conversationId,
                                 role = Role.ASSISTANT,
-                                text = answer.toString(),
+                                text = stored,
                                 createdAt = now(),
                                 sources = sources,
                             ),
                         )
+                    }.onSuccess { id ->
+                        if (failure == null) events.trySend(UiEvent.Replied(id, finalText, spoken))
                     }
                 }
                 transient.update {
@@ -285,6 +342,7 @@ class ChatViewModel(
                         streamingConversationId = null,
                         streamingText = "",
                         streamingSources = emptyList(),
+                        toolActivity = emptyList(),
                     )
                 }
             }
